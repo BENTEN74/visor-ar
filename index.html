@@ -13,12 +13,13 @@
     <!-- Capa de datos -->
     <div id="data-overlay">
         <div id="location">Esperando GPS...</div>
-        <div id="compass">Esperando brújula...</div>
+        <div id="compass">Toca el botón de abajo para activar la brújula</div>
         <div id="pois">Buscando lugares cercanos...</div>
     </div>
 
-    <!-- Botón para activar sensores (necesario en iOS) -->
-    <button id="start-btn">Activar Cámara y Sensores</button>
+    <!-- Botones separados para iOS -->
+    <button id="start-btn">1. Activar Cámara y GPS</button>
+    <button id="compass-btn" style="display:none; position:fixed; bottom:120px; left:50%; transform:translateX(-50%); z-index:3; padding:15px 30px; font-size:18px; background:#28a745; color:white; border:none; border-radius:25px; cursor:pointer;">2. Activar Brújula</button>
 
     <script src="app.js"></script>
 </body>
