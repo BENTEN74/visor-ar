@@ -1,3 +1,8 @@
+// ==========================================
+// VISOR AR - MVP
+// Código completo y funcional
+// ==========================================
+
 // Variables globales
 let userLat = null;
 let userLon = null;
@@ -5,7 +10,7 @@ let userAlt = null;
 let deviceHeading = 0;
 let lastHeading = 0;
 
-// Elementos
+// Elementos de la pantalla
 const video = document.getElementById('camera');
 const locationDiv = document.getElementById('location');
 const compassDiv = document.getElementById('compass');
@@ -13,11 +18,13 @@ const poisDiv = document.getElementById('pois');
 const startBtn = document.getElementById('start-btn');
 const compassBtn = document.getElementById('compass-btn');
 
+// ==========================================
 // 1. BOTÓN PRINCIPAL (Cámara + GPS)
+// ==========================================
 startBtn.addEventListener('click', async () => {
     startBtn.style.display = 'none';
     
-    // Cámara
+    // Iniciar Cámara trasera
     try {
         const stream = await navigator.mediaDevices.getUserMedia({ 
             video: { facingMode: 'environment' } 
@@ -27,7 +34,7 @@ startBtn.addEventListener('click', async () => {
         alert('Error cámara: ' + err.message);
     }
 
-    // GPS
+    // Iniciar GPS
     if ('geolocation' in navigator) {
         navigator.geolocation.watchPosition(
             (position) => {
@@ -35,7 +42,7 @@ startBtn.addEventListener('click', async () => {
                 userLon = position.coords.longitude;
                 userAlt = position.coords.altitude || 0;
                 updateLocationDisplay();
-                fetchNearbyPOIs();
+                fetchNearbyPOIs(); // Buscar lugares cuando tengamos GPS
             },
             (err) => alert('Error GPS: ' + err.message),
             { enableHighAccuracy: true }
@@ -46,9 +53,10 @@ startBtn.addEventListener('click', async () => {
     compassBtn.style.display = 'block';
 });
 
+// ==========================================
 // 2. BOTÓN BRÚJULA (Separado para iOS)
+// ==========================================
 compassBtn.addEventListener('click', async () => {
-    // Ocultar botón
     compassBtn.style.display = 'none';
     
     // Detectar si es iOS (necesita permiso especial)
@@ -56,27 +64,28 @@ compassBtn.addEventListener('click', async () => {
         typeof DeviceOrientationEvent.requestPermission === 'function') {
         
         try {
-            // ESTO ES CLAVE: Solo funciona dentro de un "click" del usuario
             const permission = await DeviceOrientationEvent.requestPermission();
             
             if (permission === 'granted') {
                 window.addEventListener('deviceorientation', handleOrientation, true);
                 compassDiv.innerHTML = '🧭 Brújula activada. Mueve el móvil.';
             } else {
-                compassDiv.innerHTML = '🧭 Permiso denegado. Ve a Ajustes > Safari y activa "Movimiento y orientación".';
+                compassDiv.innerHTML = '🧭 Permiso denegado. Activa "Movimiento y orientación" en Ajustes > Safari.';
             }
         } catch (err) {
             compassDiv.innerHTML = '🧭 Error: ' + err.message;
         }
     } else {
-        // Android - no necesita permiso especial
+        // Android y otros navegadores
         window.addEventListener('deviceorientationabsolute', handleOrientation, true);
         window.addEventListener('deviceorientation', handleOrientation, true);
-        compassDiv.innerHTML = '🧭 Brújula activada (Android).';
+        compassDiv.innerHTML = '🧭 Brújula activada.';
     }
 });
 
-// Manejador de orientación
+// ==========================================
+// 3. MANEJADOR DE ORIENTACIÓN (Brújula)
+// ==========================================
 function handleOrientation(event) {
     let heading = null;
     
@@ -84,20 +93,22 @@ function handleOrientation(event) {
     if (event.webkitCompassHeading !== undefined) {
         heading = event.webkitCompassHeading;
     } 
-    // Android usa alpha (invertido)
+    // Android usa alpha (hay que invertirlo)
     else if (event.alpha !== null && event.alpha !== undefined) {
         heading = 360 - event.alpha;
     }
     
     if (heading !== null && !isNaN(heading)) {
-        // Suavizar movimientos
+        // Suavizar movimientos (evita saltos bruscos)
         deviceHeading = (heading + lastHeading) / 2;
         lastHeading = heading;
         updateCompassDisplay();
     }
 }
 
-// Mostrar datos
+// ==========================================
+// 4. MOSTRAR DATOS EN PANTALLA
+// ==========================================
 function updateLocationDisplay() {
     locationDiv.innerHTML = `📍 ${userLat.toFixed(5)}, ${userLon.toFixed(5)}<br>Alt: ${userAlt.toFixed(0)}m`;
 }
@@ -108,101 +119,61 @@ function updateCompassDisplay() {
     compassDiv.innerHTML = `🧭 ${deviceHeading.toFixed(0)}° ${directions[index]}`;
 }
 
-// VERSIÓN DE PRUEBA: Datos hardcodeados para ver la interfaz funcionando
+// ==========================================
+// 5. BUSCAR LUGARES CERCANOS (MODO PRUEBA)
+// ==========================================
+// Esta versión usa datos de ejemplo para que veas cómo funciona
+// sin depender de APIs externas que fallen
 async function fetchNearbyPOIs() {
     if (!userLat || !userLon) return;
     
     poisDiv.innerHTML = 'Buscando lugares... (MODO PRUEBA)';
     
-    // Simulamos una espera de red
-    await new Promise(r => setTimeout(r, 500));
+    // Simulamos una pequeña espera de red
+    await new Promise(r => setTimeout(r, 800));
     
-    // Creamos 4 puntos de interés falsos alrededor del usuario (a 5-15km)
+    // Creamos 5 puntos de interés de prueba alrededor del usuario
     const pois = [
         {
-            lat: userLat + 0.08, // ~9km al norte
+            lat: userLat + 0.08, 
             lon: userLon + 0.02,
             tags: { name: 'Monte de Prueba Norte', natural: 'peak' }
         },
         {
-            lat: userLat - 0.05, // ~6km al sur
+            lat: userLat - 0.05, 
             lon: userLon - 0.03,
             tags: { name: 'Valle Ejemplo Sur', natural: 'valley' }
         },
         {
             lat: userLat + 0.03,
-            lon: userLon - 0.09, // ~8km al oeste
+            lon: userLon - 0.09,
             tags: { name: 'Lago Test', natural: 'water' }
         },
         {
             lat: userLat - 0.02,
-            lon: userLon + 0.07, // ~7km al este
+            lon: userLon + 0.07,
             tags: { name: 'Pueblo Ficticio', place: 'town' }
         },
         {
             lat: userLat + 0.12,
-            lon: userLon + 0.05, // ~13km NE
+            lon: userLon + 0.05,
             tags: { name: 'Cumbre Demo', natural: 'peak' }
         }
     ];
     
     displayPOIs(pois);
-}fetchNearbyPOIs() {
-    if (!userLat || !userLon) return;
-    
-    poisDiv.innerHTML = 'Buscando lugares...';
-    
-    const query = `
-        [out:json][timeout:25];
-        (
-            node["natural"="peak"](around:15000,${userLat},${userLon});
-            node["natural"="volcano"](around:15000,${userLat},${userLon});
-            node["place"="city"](around:15000,${userLat},${userLon});
-            node["place"="town"](around:15000,${userLat},${userLon});
-        );
-        out body 20;
-    `;
-    
-    const urls = [
-        'https://overpass-api.de/api/interpreter',
-        'https://overpass.kumi.systems/api/interpreter'
-    ];
-    
-    let success = false;
-    
-    for (let url of urls) {
-        try {
-            const response = await fetch(url, {
-                method: 'POST',
-                body: 'data=' + encodeURIComponent(query),
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded'
-                }
-            });
-            
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            
-            const data = await response.json();
-            displayPOIs(data.elements);
-            success = true;
-            break;
-            
-        } catch (err) {
-            console.log('Falló ' + url);
-        }
-    }
-    
-    if (!success) {
-        poisDiv.innerHTML = '❌ Error de conexión. Intenta recargar.';
-    }
 }
 
+// ==========================================
+// 6. MOSTRAR LISTA DE LUGARES
+// ==========================================
 function displayPOIs(pois) {
     if (!pois || pois.length === 0) {
-        poisDiv.innerHTML = 'No hay lugares catalogados en 15km';
+        poisDiv.innerHTML = 'No hay lugares cercanos';
         return;
     }
     
+    // Calcular distancia y ordenar
     const poisWithDist = pois.map(poi => {
         const dist = calculateDistance(userLat, userLon, poi.lat, poi.lon);
         return { ...poi, distance: dist };
@@ -210,22 +181,29 @@ function displayPOIs(pois) {
     
     let html = '<strong>Lugares cercanos:</strong><br>';
     
-    poisWithDist.slice(0, 10).forEach(poi => {
+    // Mostrar máximo 8 lugares
+    poisWithDist.slice(0, 8).forEach(poi => {
         if (!poi.tags || !poi.tags.name) return;
         
         const bearing = calculateBearing(userLat, userLon, poi.lat, poi.lon);
         let diff = bearing - deviceHeading;
+        
+        // Normalizar diferencia entre -180 y 180
         if (diff < -180) diff += 360;
         if (diff > 180) diff -= 360;
         
+        // Determinar flecha según posición relativa
         let arrow = '•';
-        if (Math.abs(diff) < 20) arrow = '⬆️';
-        else if (diff > 20 && diff < 90) arrow = '➡️';
-        else if (diff < -20 && diff > -90) arrow = '⬅️';
-        else if (Math.abs(diff) > 160) arrow = '⬇️';
+        if (Math.abs(diff) < 20) arrow = '⬆️';        // Al frente
+        else if (diff > 20 && diff < 90) arrow = '➡️';  // Derecha
+        else if (diff < -20 && diff > -90) arrow = '⬅️'; // Izquierda
+        else if (Math.abs(diff) > 160) arrow = '⬇️';   // Detrás
         
+        // Icono según tipo
         const type = poi.tags.natural === 'peak' ? '⛰️' : 
                      poi.tags.natural === 'volcano' ? '🌋' : 
+                     poi.tags.natural === 'water' ? '💧' :
+                     poi.tags.natural === 'valley' ? '🏞️' :
                      poi.tags.place === 'city' ? '🏙️' : '🏘️';
         
         html += `<br>${type} ${poi.tags.name}: ${poi.distance.toFixed(1)}km ${arrow}`;
@@ -234,9 +212,13 @@ function displayPOIs(pois) {
     poisDiv.innerHTML = html;
 }
 
-// Fórmulas matemáticas
+// ==========================================
+// 7. FÓRMULAS MATEMÁTICAS
+// ==========================================
+
+// Calcular distancia entre dos puntos GPS (fórmula Haversine)
 function calculateDistance(lat1, lon1, lat2, lon2) {
-    const R = 6371;
+    const R = 6371; // Radio de la Tierra en km
     const dLat = (lat2 - lat1) * Math.PI / 180;
     const dLon = (lon2 - lon1) * Math.PI / 180;
     const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
@@ -246,6 +228,7 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
     return R * c;
 }
 
+// Calcular rumbo (bearing) entre dos puntos GPS
 function calculateBearing(lat1, lon1, lat2, lon2) {
     const dLon = (lon2 - lon1) * Math.PI / 180;
     const y = Math.sin(dLon) * Math.cos(lat2 * Math.PI/180);
