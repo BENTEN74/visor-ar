@@ -108,8 +108,75 @@ function updateCompassDisplay() {
     compassDiv.innerHTML = `🧭 ${deviceHeading.toFixed(0)}° ${directions[index]}`;
 }
 
-// Buscar lugares cercanos
+// Buscar lugares usando Wikidata (más estable que Overpass)
 async function fetchNearbyPOIs() {
+    if (!userLat || !userLon) return;
+    
+    poisDiv.innerHTML = 'Buscando lugares...';
+    
+    // Consulta SPARQL a Wikidata: busca montañas, lagos y ciudades en un radio de 20km
+    // Usamos el servicio "Around" de Wikidata
+    const sparqlQuery = `
+        SELECT ?place ?placeLabel ?location ?type WHERE {
+            ?place wdt:P625 ?location.
+            ?place wdt:P31/wdt:P279* ?type.
+            
+            # Tipos: montaña (Q8502), lago (Q23397), ciudad (Q515), pueblo (Q486972)
+            VALUES ?type { wd:Q8502 wd:Q23397 wd:Q515 wd:Q486972 wd:Q4611891 }
+            
+            # Filtro por distancia (20km)
+            SERVICE wikibase:around {
+                ?place wdt:P625 ?location.
+                bd:serviceParam wikibase:center "Point(${userLon} ${userLat})"^^geo:wktLiteral.
+                bd:serviceParam wikibase:radius "20".
+            }
+            
+            SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". }
+        }
+        LIMIT 15
+    `;
+    
+    const url = 'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparqlQuery);
+    
+    try {
+        const response = await fetch(url, {
+            headers: {
+                'Accept': 'application/sparql-results+json',
+                'User-Agent': 'VisorAR-MVP/1.0' // Wikidata requiere identificación
+            }
+        });
+        
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        
+        const data = await response.json();
+        
+        // Convertir resultados de Wikidata al formato que usamos
+        const pois = data.results.bindings.map(binding => {
+            // Extraer lat/lon del formato "Point(lon lat)"
+            const coords = binding.location.value.match(/Point\(([^ ]+) ([^)]+)\)/);
+            if (!coords) return null;
+            
+            return {
+                lat: parseFloat(coords[2]),
+                lon: parseFloat(coords[1]),
+                tags: {
+                    name: binding.placeLabel.value,
+                    natural: binding.type.value.includes('Q8502') ? 'peak' : 
+                             binding.type.value.includes('Q23397') ? 'water' : null,
+                    place: binding.type.value.includes('Q515') ? 'city' : 
+                           binding.type.value.includes('Q486972') ? 'town' : null
+                }
+            };
+        }).filter(p => p !== null);
+        
+        displayPOIs(pois);
+        
+    } catch (err) {
+        console.error('Error Wikidata:', err);
+        // Si también falla, mostrar coordenadas manualmente
+        poisDiv.innerHTML = '❌ Error cargando lugares. Verifica tu conexión a internet.';
+    }
+}fetchNearbyPOIs() {
     if (!userLat || !userLon) return;
     
     poisDiv.innerHTML = 'Buscando lugares...';
