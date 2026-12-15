@@ -3,7 +3,7 @@ let userLat = null;
 let userLon = null;
 let userAlt = null;
 let deviceHeading = 0;
-let lastHeading = 0; // Para suavizar movimientos
+let lastHeading = 0;
 
 // Elementos
 const video = document.getElementById('camera');
@@ -11,8 +11,9 @@ const locationDiv = document.getElementById('location');
 const compassDiv = document.getElementById('compass');
 const poisDiv = document.getElementById('pois');
 const startBtn = document.getElementById('start-btn');
+const compassBtn = document.getElementById('compass-btn');
 
-// 1. INICIAR
+// 1. BOTÓN PRINCIPAL (Cámara + GPS)
 startBtn.addEventListener('click', async () => {
     startBtn.style.display = 'none';
     
@@ -41,48 +42,62 @@ startBtn.addEventListener('click', async () => {
         );
     }
 
-    // BRÚJULA - Versión mejorada para iOS y Android
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-        // iOS 13+ necesita permiso explícito
+    // Mostrar botón de brújula (necesario para iOS)
+    compassBtn.style.display = 'block';
+});
+
+// 2. BOTÓN BRÚJULA (Separado para iOS)
+compassBtn.addEventListener('click', async () => {
+    // Ocultar botón
+    compassBtn.style.display = 'none';
+    
+    // Detectar si es iOS (necesita permiso especial)
+    if (typeof DeviceOrientationEvent !== 'undefined' && 
+        typeof DeviceOrientationEvent.requestPermission === 'function') {
+        
         try {
+            // ESTO ES CLAVE: Solo funciona dentro de un "click" del usuario
             const permission = await DeviceOrientationEvent.requestPermission();
+            
             if (permission === 'granted') {
                 window.addEventListener('deviceorientation', handleOrientation, true);
+                compassDiv.innerHTML = '🧭 Brújula activada. Mueve el móvil.';
             } else {
-                compassDiv.innerHTML = '🧭 Permiso denegado. Activa "Movimiento y orientación" en Ajustes > Safari > Privacidad y seguridad.';
+                compassDiv.innerHTML = '🧭 Permiso denegado. Ve a Ajustes > Safari y activa "Movimiento y orientación".';
             }
         } catch (err) {
             compassDiv.innerHTML = '🧭 Error: ' + err.message;
         }
     } else {
-        // Android y navegadores antiguos
+        // Android - no necesita permiso especial
         window.addEventListener('deviceorientationabsolute', handleOrientation, true);
         window.addEventListener('deviceorientation', handleOrientation, true);
+        compassDiv.innerHTML = '🧭 Brújula activada (Android).';
     }
 });
 
-// Manejador de orientación separado
+// Manejador de orientación
 function handleOrientation(event) {
     let heading = null;
     
-    // Para Android con brújula absoluta
+    // iOS usa webkitCompassHeading
     if (event.webkitCompassHeading !== undefined) {
-        // iOS usa webkitCompassHeading (ya es el heading correcto)
         heading = event.webkitCompassHeading;
-    } else if (event.alpha !== null) {
-        // Android usa alpha, pero hay que invertirlo
+    } 
+    // Android usa alpha (invertido)
+    else if (event.alpha !== null && event.alpha !== undefined) {
         heading = 360 - event.alpha;
     }
     
     if (heading !== null && !isNaN(heading)) {
-        // Suavizar el movimiento (evita saltos bruscos)
+        // Suavizar movimientos
         deviceHeading = (heading + lastHeading) / 2;
         lastHeading = heading;
         updateCompassDisplay();
     }
 }
 
-// 2. MOSTRAR DATOS
+// Mostrar datos
 function updateLocationDisplay() {
     locationDiv.innerHTML = `📍 ${userLat.toFixed(5)}, ${userLon.toFixed(5)}<br>Alt: ${userAlt.toFixed(0)}m`;
 }
@@ -93,13 +108,12 @@ function updateCompassDisplay() {
     compassDiv.innerHTML = `🧭 ${deviceHeading.toFixed(0)}° ${directions[index]}`;
 }
 
-// 3. BUSCAR LUGARES - API alternativa más estable
+// Buscar lugares cercanos
 async function fetchNearbyPOIs() {
     if (!userLat || !userLon) return;
     
     poisDiv.innerHTML = 'Buscando lugares...';
     
-    // Usamos Overpass API con fallback a otra instancia si falla
     const query = `
         [out:json][timeout:25];
         (
@@ -133,26 +147,24 @@ async function fetchNearbyPOIs() {
             const data = await response.json();
             displayPOIs(data.elements);
             success = true;
-            break; // Si funciona, salimos del bucle
+            break;
             
         } catch (err) {
-            console.log('Falló ' + url + ', probando siguiente...');
+            console.log('Falló ' + url);
         }
     }
     
     if (!success) {
-        poisDiv.innerHTML = '❌ Error de conexión con OpenStreetMap. Intenta recargar.';
+        poisDiv.innerHTML = '❌ Error de conexión. Intenta recargar.';
     }
 }
 
-// 4. MOSTRAR LISTA
 function displayPOIs(pois) {
     if (!pois || pois.length === 0) {
         poisDiv.innerHTML = 'No hay lugares catalogados en 15km';
         return;
     }
     
-    // Ordenar por distancia
     const poisWithDist = pois.map(poi => {
         const dist = calculateDistance(userLat, userLon, poi.lat, poi.lon);
         return { ...poi, distance: dist };
@@ -160,7 +172,7 @@ function displayPOIs(pois) {
     
     let html = '<strong>Lugares cercanos:</strong><br>';
     
-    poisWithDist.slice(0, 10).forEach(poi => { // Mostrar solo los 10 más cercanos
+    poisWithDist.slice(0, 10).forEach(poi => {
         if (!poi.tags || !poi.tags.name) return;
         
         const bearing = calculateBearing(userLat, userLon, poi.lat, poi.lon);
