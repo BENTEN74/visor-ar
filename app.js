@@ -108,74 +108,45 @@ function updateCompassDisplay() {
     compassDiv.innerHTML = `🧭 ${deviceHeading.toFixed(0)}° ${directions[index]}`;
 }
 
-// Buscar lugares usando Wikidata (más estable que Overpass)
+// VERSIÓN DE PRUEBA: Datos hardcodeados para ver la interfaz funcionando
 async function fetchNearbyPOIs() {
     if (!userLat || !userLon) return;
     
-    poisDiv.innerHTML = 'Buscando lugares...';
+    poisDiv.innerHTML = 'Buscando lugares... (MODO PRUEBA)';
     
-    // Consulta SPARQL a Wikidata: busca montañas, lagos y ciudades en un radio de 20km
-    // Usamos el servicio "Around" de Wikidata
-    const sparqlQuery = `
-        SELECT ?place ?placeLabel ?location ?type WHERE {
-            ?place wdt:P625 ?location.
-            ?place wdt:P31/wdt:P279* ?type.
-            
-            # Tipos: montaña (Q8502), lago (Q23397), ciudad (Q515), pueblo (Q486972)
-            VALUES ?type { wd:Q8502 wd:Q23397 wd:Q515 wd:Q486972 wd:Q4611891 }
-            
-            # Filtro por distancia (20km)
-            SERVICE wikibase:around {
-                ?place wdt:P625 ?location.
-                bd:serviceParam wikibase:center "Point(${userLon} ${userLat})"^^geo:wktLiteral.
-                bd:serviceParam wikibase:radius "20".
-            }
-            
-            SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". }
+    // Simulamos una espera de red
+    await new Promise(r => setTimeout(r, 500));
+    
+    // Creamos 4 puntos de interés falsos alrededor del usuario (a 5-15km)
+    const pois = [
+        {
+            lat: userLat + 0.08, // ~9km al norte
+            lon: userLon + 0.02,
+            tags: { name: 'Monte de Prueba Norte', natural: 'peak' }
+        },
+        {
+            lat: userLat - 0.05, // ~6km al sur
+            lon: userLon - 0.03,
+            tags: { name: 'Valle Ejemplo Sur', natural: 'valley' }
+        },
+        {
+            lat: userLat + 0.03,
+            lon: userLon - 0.09, // ~8km al oeste
+            tags: { name: 'Lago Test', natural: 'water' }
+        },
+        {
+            lat: userLat - 0.02,
+            lon: userLon + 0.07, // ~7km al este
+            tags: { name: 'Pueblo Ficticio', place: 'town' }
+        },
+        {
+            lat: userLat + 0.12,
+            lon: userLon + 0.05, // ~13km NE
+            tags: { name: 'Cumbre Demo', natural: 'peak' }
         }
-        LIMIT 15
-    `;
+    ];
     
-    const url = 'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(sparqlQuery);
-    
-    try {
-        const response = await fetch(url, {
-            headers: {
-                'Accept': 'application/sparql-results+json',
-                'User-Agent': 'VisorAR-MVP/1.0' // Wikidata requiere identificación
-            }
-        });
-        
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        
-        const data = await response.json();
-        
-        // Convertir resultados de Wikidata al formato que usamos
-        const pois = data.results.bindings.map(binding => {
-            // Extraer lat/lon del formato "Point(lon lat)"
-            const coords = binding.location.value.match(/Point\(([^ ]+) ([^)]+)\)/);
-            if (!coords) return null;
-            
-            return {
-                lat: parseFloat(coords[2]),
-                lon: parseFloat(coords[1]),
-                tags: {
-                    name: binding.placeLabel.value,
-                    natural: binding.type.value.includes('Q8502') ? 'peak' : 
-                             binding.type.value.includes('Q23397') ? 'water' : null,
-                    place: binding.type.value.includes('Q515') ? 'city' : 
-                           binding.type.value.includes('Q486972') ? 'town' : null
-                }
-            };
-        }).filter(p => p !== null);
-        
-        displayPOIs(pois);
-        
-    } catch (err) {
-        console.error('Error Wikidata:', err);
-        // Si también falla, mostrar coordenadas manualmente
-        poisDiv.innerHTML = '❌ Error cargando lugares. Verifica tu conexión a internet.';
-    }
+    displayPOIs(pois);
 }fetchNearbyPOIs() {
     if (!userLat || !userLon) return;
     
