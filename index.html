@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Visor AR - MVP</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Cámara de fondo -->
+    <video id="camera" autoplay playsinline muted></video>
+    
+    <!-- Capa de datos -->
+    <div id="data-overlay">
+        <div id="location">Esperando GPS...</div>
+        <div id="compass">Esperando brújula...</div>
+        <div id="pois">Buscando lugares cercanos...</div>
+    </div>
+
+    <!-- Botón para activar sensores (necesario en iOS) -->
+    <button id="start-btn">Activar Cámara y Sensores</button>
+
+    <script src="app.js"></script>
+</body>
+</html>
